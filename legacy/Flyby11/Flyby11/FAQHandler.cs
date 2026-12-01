@@ -2,9 +2,11 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace Flyby11
 {
@@ -142,24 +144,37 @@ namespace Flyby11
 
             /// <summary>
             /// Downloads and executes the Fido PowerShell script.
+            /// An in-place upgrade only works with an ISO in the language Windows was installed with,
+            /// so Fido is told which language to download instead of guessing from the display language.
             /// </summary>
             void DownloadAndRunFidoScript(string scriptUrl)
             {
                 string tempScriptPath = Path.Combine(Path.GetTempPath(), "Fido.ps1");
+                string language = GetFidoLanguage(out string cultureName);
+                string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+                if (MessageBox.Show(
+                        $"Detected Windows install language: {language} ({cultureName})\n\n" +
+                        $"Fido will download the Windows 11 {language} ISO to:\n{downloads}\n\n" +
+                        "The ISO must match this language for an in-place upgrade that keeps your files and apps.",
+                        "Fido ISO Download", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
+                    return;
 
                 using (var client = new WebClient())
                 {
                     try
                     {
                         client.DownloadFile(scriptUrl, tempScriptPath);
-                       _updateStatus("Fido script downloaded successfully. Running it now...");
+                        Directory.CreateDirectory(downloads);
+                        _updateStatus($"Downloading Windows 11 {language} ISO with Fido...");
 
+                        // Fido's -Lang is a regex, so anchor it ("English" must not match "English (United Kingdom)").
+                        // Fido downloads into the working directory; no elevation needed (it would reset the directory).
                         Process.Start(new ProcessStartInfo
                         {
                             FileName = "powershell.exe",
-                            Arguments = $"-ExecutionPolicy Bypass -File \"{tempScriptPath}\"",
-                            Verb = "runas",
-                            CreateNoWindow = true,
+                            Arguments = $"-NoProfile -NoExit -ExecutionPolicy Bypass -File \"{tempScriptPath}\" -Win \"Windows 11\" -Lang \"^{language}$\"",
+                            WorkingDirectory = downloads,
                             UseShellExecute = true
                         });
                     }
@@ -168,6 +183,43 @@ namespace Flyby11
                         _updateStatus("Error downloading or running Fido: " + ex.Message);
                     }
                 }
+            }
+
+            /// <summary>
+            /// Returns the Fido language name for the language Windows was originally installed with.
+            /// </summary>
+            string GetFidoLanguage(out string cultureName)
+            {
+                CultureInfo culture = CultureInfo.InstalledUICulture;
+                try
+                {
+                    // InstallLanguage is the base install LCID in hex (e.g. "040D" = Hebrew), unaffected by language packs.
+                    if (Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\Language", "InstallLanguage", null) is string lcid)
+                        culture = new CultureInfo(Convert.ToInt32(lcid, 16));
+                }
+                catch { }
+
+                cultureName = culture.Name;
+                switch (culture.Name)
+                {
+                    case "en-US": return "English";
+                    case "pt-BR": return "Brazilian Portuguese";
+                    case "fr-CA": return "French Canadian";
+                    case "es-MX": return "Spanish (Mexico)";
+                    case "zh-CN":
+                    case "zh-SG": return "Chinese (Simplified)";
+                }
+                switch (culture.TwoLetterISOLanguageName)
+                {
+                    case "en": return "English (United Kingdom)";
+                    case "zh": return "Chinese (Traditional)";
+                    case "sr": return "Serbian Latin";
+                    case "nb":
+                    case "nn":
+                    case "no": return "Norwegian";
+                }
+                // e.g. he-IL -> "Hebrew", de-DE -> "German"
+                return (culture.IsNeutralCulture ? culture : culture.Parent).EnglishName;
             }
 
             /// <summary>
