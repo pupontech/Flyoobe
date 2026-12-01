@@ -39,7 +39,8 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- x64 to match the shipped release and the x64 CpuCheckNative.dll it loads -->
+    <PlatformTarget>x64</PlatformTarget>
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
     <OutputPath>bin\Release\</OutputPath>
@@ -169,7 +170,15 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="AppIcon.ico" />
+    <!-- Clippy images the app loads from app\assets at startup -->
+    <Content Include="app\assets\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
+  <!-- Ship the native CPU check DLL (built by the CpuCheckNative project) next to Flyby11.exe -->
+  <Target Name="CopyCpuCheckNative" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\x64\$(Configuration)\CpuCheckNative.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(MSBuildProjectDirectory)\..\x64\$(Configuration)\CpuCheckNative.dll')" />
+  </Target>
   <ItemGroup>
     <BootstrapperPackage Include=".NETFramework,Version=v4.8">
       <Visible>False</Visible>
