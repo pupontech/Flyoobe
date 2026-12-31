@@ -36,6 +36,7 @@
     <Compile Update="Views\BrowserView.Designer.cs"><DependentUpon>BrowserView.cs</DependentUpon></Compile>
     <Compile Update="Views\PersonalizationView.Designer.cs"><DependentUpon>PersonalizationView.cs</DependentUpon></Compile>
     <Compile Update="Views\AccountView.Designer.cs"><DependentUpon>AccountView.cs</DependentUpon></Compile>
+    <Compile Update="Views\NetworkView.Designer.cs"><DependentUpon>NetworkView.cs</DependentUpon></Compile>
     <Compile Update="Views\SettingsView.Designer.cs"><DependentUpon>SettingsView.cs</DependentUpon></Compile>
     <Compile Update="Views\ExplainDialog.Designer.cs"><DependentUpon>ExplainDialog.cs</DependentUpon></Compile>
     <Compile Update="Views\RecipeExportDialog.Designer.cs"><DependentUpon>RecipeExportDialog.cs</DependentUpon></Compile>

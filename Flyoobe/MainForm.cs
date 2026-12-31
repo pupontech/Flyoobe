@@ -129,7 +129,8 @@ public partial class MainForm : Form
         }
         else if (key == "network")
         {
-            WindowsActions.OpenNetwork();
+            var view = new NetworkView();
+            ShowSection(view, key);
         }
         else if (key == "update")
         {
@@ -212,6 +213,7 @@ public partial class MainForm : Form
         if (key == "browser") return Loc.Get("Browser_Title");
         if (key == "personalization") return Loc.Get("Personalization_Title");
         if (key == "account") return Loc.Get("Account_Title");
+        if (key == "network") return Loc.Get("Overview_Network");
         if (key == "rating") return Loc.Get("Rating_Title");
         if (key == "settings") return Loc.Get("Settings_Title");
         if (key == "upgrade") return "Windows upgrade";

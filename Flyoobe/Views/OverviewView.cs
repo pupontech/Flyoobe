@@ -121,7 +121,7 @@ internal partial class OverviewView : UserControl, ISearchableView
             AddArea(choices, Loc.Get("Rating_Title"),
                 Loc.Format("Rating_BaseScoreValue", SetupRating.BaseScore(_catalog)), "rating");
         AddArea(choices, Loc.Get("Overview_Device"), Loc.Get("Overview_DeviceSettings"), "device");
-        AddArea(choices, Loc.Get("Overview_Network"), Loc.Get("Overview_NetworkSettings"), "network");
+        AddArea(choices, Loc.Get("Overview_Network"), LancacheDnsService.GetOverviewSummary(), "network");
         AddArea(choices, Loc.Get("Account_Title"), Loc.Get("Account_Choice"), "account");
         AddArea(choices, Loc.Get("Browser_Title"),
             Loc.Format("Overview_BrowsersAvailable", _catalog.Apps.Count(item => item.Category.Equals("Browsers", StringComparison.OrdinalIgnoreCase))),

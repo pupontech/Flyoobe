@@ -35,6 +35,7 @@ internal sealed class AppSettings
     public string OpenAiCompatibleEndpoint { get; set; } = AppLinks.OpenRouterChat;
     public string OpenAiCompatibleModel { get; set; } = "";
     public bool SetupActionsEnabled { get; set; }
+    public string LancacheIp { get; set; } = "";
 
     //off by default, so Flyoobe never writes a file about this pc unless the user asked for it
     public bool ChangeLogEnabled { get; set; }
