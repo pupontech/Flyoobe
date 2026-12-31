@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <!-- Optional, gitignored: your default Lancache server. See Lancache.local.props.example. -->
+  <Import Project="..\Lancache.local.props" Condition="Exists('..\Lancache.local.props')" />
+  <PropertyGroup>
+    <LancacheDefaultIp Condition="'$(LancacheDefaultIp)' == ''"></LancacheDefaultIp>
+  </PropertyGroup>
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
@@ -63,6 +68,7 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Deployment" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
@@ -88,6 +94,13 @@
     </Compile>
     <Compile Include="FAQHandler.cs" />
     <Compile Include="IsoHandler.cs" />
+    <Compile Include="LancacheConfig.cs" />
+    <Compile Include="LancacheDnsHelper.cs" />
+    <Compile Include="LancacheDnsSession.cs" />
+    <Compile Include="LancacheFidoScript.cs" />
+    <Compile Include="LancacheForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Locales\Strings.Designer.cs">
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
@@ -175,6 +188,20 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+  <!-- Bake the LancacheDefaultIp property into LancacheDefaults.BuiltInIp. The file is rewritten only when
+       the value changes, which is also what makes an incremental build recompile. -->
+  <Target Name="GenerateLancacheDefaults" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_LancacheDefaultsFile>$(IntermediateOutputPath)LancacheDefaults.g.cs</_LancacheDefaultsFile>
+      <!-- Anything that could break out of the C# string becomes "_", which the app rejects as invalid. -->
+      <_LancacheIpLiteral>$([System.Text.RegularExpressions.Regex]::Replace('$(LancacheDefaultIp)', '[^0-9A-Za-z.]', '_'))</_LancacheIpLiteral>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_LancacheDefaultsFile)" Lines="namespace Flyby11 { internal static class LancacheDefaults { public const string BuiltInIp = &quot;$(_LancacheIpLiteral)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_LancacheDefaultsFile)" />
+      <FileWrites Include="$(_LancacheDefaultsFile)" />
+    </ItemGroup>
+  </Target>
   <!-- Ship the native CPU check DLL (built by the CpuCheckNative project) next to Flyby11.exe -->
   <Target Name="CopyCpuCheckNative" AfterTargets="Build">
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\x64\$(Configuration)\CpuCheckNative.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('$(MSBuildProjectDirectory)\..\x64\$(Configuration)\CpuCheckNative.dll')" />

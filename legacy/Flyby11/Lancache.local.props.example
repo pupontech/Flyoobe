@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Default Lancache server to bake into your own build.
+  Copy this file to Lancache.local.props (same folder), set your Lancache IP and rebuild.
+  Lancache.local.props is gitignored, so the public repo never contains your address.
+-->
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <LancacheDefaultIp>192.168.1.50</LancacheDefaultIp>
+  </PropertyGroup>
+</Project>

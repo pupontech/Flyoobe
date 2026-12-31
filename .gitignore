@@ -396,3 +396,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Local Lancache default baked into Flyby11 builds (see the .example next to it)
+legacy/Flyby11/Lancache.local.props

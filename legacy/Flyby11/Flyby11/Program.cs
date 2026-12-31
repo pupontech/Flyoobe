@@ -12,11 +12,16 @@ namespace Flyby11
         /// Der Haupteinstiegspunkt für die Anwendung.
         /// </summary>
         [STAThread]
-        static void Main()
+        static int Main(string[] args)
         {
+            // Headless elevated helper for the Lancache DNS switch: no forms.
+            if (args.Length > 0 && (args[0] == LancacheDnsHelper.SessionArgument || args[0] == LancacheDnsHelper.RestoreArgument))
+                return LancacheDnsHelper.Run(args);
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
+            return 0;
         }
     }
 }

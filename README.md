@@ -38,6 +38,26 @@ To check a PC's base language yourself, run this in PowerShell:
 
 > If Fido shows `Error: Sentinel marked this request as rejected.`, that's Microsoft's download server temporarily blocking requests, not Flyby11 or your antivirus. Wait a while or try another internet connection.
 
+## Downloading through a Lancache
+
+If your network has a [Lancache](https://lancache.net) server, the Fido download can go through it, so the ISO is fetched from the internet once and served from your LAN after that.
+
+Set it up in the app: open the download dropdown, choose **Lancache server...** and enter its IP address. From then on, **Download via Fido** does this:
+
+1. Checks that the Lancache answers DNS queries. If it doesn't, your DNS is left alone and the ISO downloads directly.
+2. Asks for administrator permission (one UAC prompt) and points your active network adapters' DNS at the Lancache.
+3. Downloads the ISO.
+4. Puts your DNS settings back the way they were as soon as the download ends, fails or is cancelled, or Flyby11 is closed. If the PC lost power or was restarted mid-download, Flyby11 offers to restore them the next time you start it.
+
+The ISO is only cached if both of these are true:
+
+- `software.download.prss.microsoft.com` is in your Lancache's cache domains. It isn't in the stock list, so you have to add it.
+- The download uses plain HTTP, because Lancache passes HTTPS through without caching it. Flyby11 handles this part for you.
+
+Plain HTTP also means nothing on your LAN is checked against tampering, so only use this on a network you trust.
+
+The PowerShell window says whether the download went through the Lancache. The Microsoft website and Media Creation Tool options never use it.
+
 ## How to use
 
 1. Download the zip from [Releases](https://github.com/pupontech/Flyoobe/releases/latest) and **extract the whole thing** to a folder. Keep all the files together.
@@ -57,6 +77,8 @@ msbuild legacy\Flyby11\Flyby11.sln /p:Configuration=Release /p:Platform=x64
 ```
 
 The ready-to-run app (exe, `CpuCheckNative.dll`, translations and Clippy images) ends up in `legacy\Flyby11\Flyby11\bin\Release`.
+
+To bake a default Lancache server into your build, copy `legacy\Flyby11\Lancache.local.props.example` to `legacy\Flyby11\Lancache.local.props`, set your IP and rebuild. That file is gitignored. You can also pass it on the command line with `/p:LancacheDefaultIp=192.168.1.50`. A server set in the app overrides the built-in one.
 
 ## Please read
 

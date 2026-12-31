@@ -22,5 +22,17 @@ namespace Flyby11.Properties {
                 return defaultInstance;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LancacheIp {
+            get {
+                return ((string)(this["LancacheIp"]));
+            }
+            set {
+                this["LancacheIp"] = value;
+            }
+        }
     }
 }

@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -118,12 +120,30 @@ namespace Flyby11
             downloadOptions.Items.Add(Locales.Strings.faq_downloadMS);  // Index 1
             downloadOptions.Items.Add(Locales.Strings.faq_downloadFido); // Index 2
             downloadOptions.Items.Add("Media Creation Tool (Beginner-Friendly)");  // Index 3
+            downloadOptions.Items.Add("Lancache server...");  // Index 4
 
             downloadOptions.SelectedIndex = 0;  // Set default selection
 
+            var lancacheState = new Label
+            {
+                AutoSize = true,
+                MaximumSize = new Size(300, 0),
+                Font = new Font("Segoe UI Variable Display", 9f),
+                ForeColor = Color.Gray,
+                UseCompatibleTextRendering = true
+            };
+            UpdateLancacheState();
+
             downloadOptions.SelectedIndexChanged += (s, e) =>
             {
-                switch (downloadOptions.SelectedIndex)
+                int choice = downloadOptions.SelectedIndex;
+                if (choice <= 0)
+                    return; // the placeholder, including the reset below
+
+                // Back to the placeholder so the same option can be picked again.
+                downloadOptions.SelectedIndex = 0;
+
+                switch (choice)
                 {
                     case 1:
                         // Open Microsoft ISO download page
@@ -137,26 +157,53 @@ namespace Flyby11
                         // Handle Media Creation Tool download process
                         HandleMediaCreationToolDownload();
                         break;
+                    case 4:
+                        using (var dialog = new LancacheForm())
+                            dialog.ShowDialog(_faqPanel.FindForm());
+                        UpdateLancacheState();
+                        break;
                 }
             };
 
             parent.Controls.Add(downloadOptions);
+            parent.Controls.Add(lancacheState);
+
+            void UpdateLancacheState()
+            {
+                IPAddress ip = LancacheConfig.EffectiveIp;
+                lancacheState.Text = ip == null
+                    ? "Lancache: off — ISO downloads go straight to Microsoft"
+                    : $"Lancache: DNS is switched to {ip} during the Fido download and restored afterwards";
+            }
 
             /// <summary>
             /// Downloads and executes the Fido PowerShell script.
             /// An in-place upgrade only works with an ISO in the language Windows was installed with,
             /// so Fido is told which language to download instead of guessing from the display language.
             /// </summary>
-            void DownloadAndRunFidoScript(string scriptUrl)
+            async void DownloadAndRunFidoScript(string scriptUrl)
             {
+                if (LancacheDnsSession.IsActive)
+                {
+                    _updateStatus("A Lancache download is already running.");
+                    return;
+                }
+
                 string tempScriptPath = Path.Combine(Path.GetTempPath(), "Fido.ps1");
                 string language = GetFidoLanguage(out string cultureName);
                 string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+                IPAddress lancacheIp = LancacheConfig.EffectiveIp;
+                string lancacheNote = lancacheIp == null
+                    ? ""
+                    : $"\n\nDNS will be switched to the Lancache server at {lancacheIp} for the download and restored afterwards " +
+                      "(Windows will ask for administrator permission).";
+
                 if (MessageBox.Show(
                         $"Detected Windows install language: {language} ({cultureName})\n\n" +
                         $"Fido will download the Windows 11 {language} ISO to:\n{downloads}\n\n" +
-                        "The ISO must match this language for an in-place upgrade that keeps your files and apps.",
+                        "The ISO must match this language for an in-place upgrade that keeps your files and apps." +
+                        lancacheNote,
                         "Fido ISO Download", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
                     return;
 
@@ -166,7 +213,30 @@ namespace Flyby11
                     {
                         client.DownloadFile(scriptUrl, tempScriptPath);
                         Directory.CreateDirectory(downloads);
-                        _updateStatus($"Downloading Windows 11 {language} ISO with Fido...");
+
+                        string directReason = "";
+                        if (lancacheIp != null)
+                        {
+                            LancacheStartResult lancache;
+                            downloadOptions.Enabled = false;
+                            try
+                            {
+                                lancache = await LancacheDnsSession.TryStartAsync(lancacheIp, PostStatus);
+                            }
+                            finally
+                            {
+                                downloadOptions.Enabled = true;
+                            }
+
+                            if (lancache.Session != null)
+                            {
+                                await DownloadThroughLancacheAsync(lancache.Session, lancacheIp, tempScriptPath, language, downloads);
+                                return;
+                            }
+                            directReason = lancache.Reason + " ";
+                        }
+
+                        _updateStatus($"{directReason}Downloading Windows 11 {language} ISO with Fido...");
 
                         // Fido's -Lang is a regex, so anchor it ("English" must not match "English (United Kingdom)").
                         // Fido downloads into the working directory; no elevation needed (it would reset the directory).
@@ -182,6 +252,34 @@ namespace Flyby11
                     {
                         _updateStatus("Error downloading or running Fido: " + ex.Message);
                     }
+                }
+            }
+
+            // Same download, but with DNS pointed at the Lancache; restores DNS however the window ends.
+            async Task DownloadThroughLancacheAsync(LancacheDnsSession session, IPAddress ip, string fidoPath, string language, string downloads)
+            {
+                try
+                {
+                    string wrapperPath = Path.Combine(Path.GetTempPath(), LancacheFidoScript.FileName);
+                    File.WriteAllText(wrapperPath, LancacheFidoScript.GetText(), new UTF8Encoding(true));
+
+                    using (Process powershell = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "powershell.exe",
+                        Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{wrapperPath}\" -FidoPath \"{fidoPath}\" " +
+                                    $"-Language \"{language}\" -DownloadDir \"{downloads}\" -LancacheIp {ip} " +
+                                    $"-DoneEvent \"{session.DoneEventName}\"",
+                        WorkingDirectory = downloads,
+                        UseShellExecute = true
+                    }))
+                    {
+                        PostStatus($"Downloading through Lancache at {ip}. The PowerShell window shows the progress.");
+                        await session.WaitForTransferEndAsync(powershell);
+                    }
+                }
+                finally
+                {
+                    await Task.Run(() => session.Finish());
                 }
             }
 
@@ -268,6 +366,28 @@ namespace Flyby11
                 }
             }
         }
+        // Status updates that may come from a background thread. Never blocks, so closing the form cannot deadlock.
+        private void PostStatus(string message)
+        {
+            if (_faqPanel.IsDisposed)
+                return;
+
+            if (!_faqPanel.InvokeRequired)
+            {
+                _updateStatus(message);
+                return;
+            }
+
+            try
+            {
+                _faqPanel.BeginInvoke(new Action(() => _updateStatus(message)));
+            }
+            catch (InvalidOperationException)
+            {
+                // The window is closing.
+            }
+        }
+
         // Adds any generic label to the flow panel
         private void AddLabel(FlowLayoutPanel parent, string text, Font font, ContentAlignment alignment, int padding = 0)
         {

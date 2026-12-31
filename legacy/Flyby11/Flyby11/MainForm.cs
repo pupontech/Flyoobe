@@ -34,6 +34,8 @@ namespace Flyby11
             InitializeLocalizedStrings();
             InitializeClippyUI();
 
+            Shown += async (s, e) => await OfferDnsRestoreAsync();
+
             // Drag and drop the Windows 11 ISO to patch it and install on unsupported hardware (Inplace Upgrade).
             UpdateStatusLabel(Locales.Strings.ctl_statusLabel);
 
@@ -55,6 +57,23 @@ namespace Flyby11
                     MessageBoxIcon.Warning
                 );
             }
+        }
+
+        // A crash or power cut during a Lancache download can leave DNS pointing at the Lancache server.
+        private async Task OfferDnsRestoreAsync()
+        {
+            if (!LancacheDnsSession.RecoveryNeeded())
+                return;
+
+            if (MessageBox.Show(this,
+                    "A previous Lancache download was interrupted and DNS settings may still point to the Lancache server. " +
+                    "Restore the previous DNS settings now?",
+                    "Flyby11 - Lancache", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+
+            string outcome = await LancacheDnsSession.RestoreAsync();
+            UpdateStatusLabel(outcome);
+            MessageBox.Show(this, outcome, "Flyby11 - Lancache", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // Checks if POPCNT and SSE4.2 are supported by the CPU using the external DLL function
@@ -346,6 +365,9 @@ namespace Flyby11
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // Closing during a Lancache download: put DNS back before anything else.
+            LancacheDnsSession.FinishActive();
+
             string raw = Locales.Strings.msgClosing;
             string message = Regex.Unescape(raw);
 
